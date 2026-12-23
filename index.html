@@ -48,6 +48,17 @@
         <button id="btn-theme" type="button">🌙 暗色</button>
         <button id="btn-fullscreen" type="button">全屏</button>
       </header>
+      <!-- 阅读进度条：紧贴工具栏下沿，随当前视图的滚动比例增长。 -->
+      <div
+        id="reading-progress"
+        role="progressbar"
+        aria-label="阅读进度"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+      >
+        <div id="reading-progress-bar"></div>
+      </div>
       <div id="main-area">
         <main id="reader">
           <div id="empty-state">打开一个 .md 文件开始预览</div>

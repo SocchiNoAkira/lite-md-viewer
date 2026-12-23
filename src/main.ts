@@ -15,6 +15,7 @@ import {
   setFontSize,
 } from "./tauri";
 import { setupCopyButtons } from "./utils/copy-code";
+import { setupReadingProgress } from "./utils/progress";
 import { renderKatex, renderMermaidBlocks } from "./utils/lazy-load";
 import { extractToc, renderToc, setupScrollSpy, type TocItem } from "./toc";
 import { buildExportHtml, downloadBlob } from "./export";
@@ -38,6 +39,7 @@ const recentMenu = document.getElementById("recent-menu") as HTMLDivElement;
 const tocSidebar = document.getElementById("toc-sidebar") as HTMLElement;
 const tocNav = document.getElementById("toc-nav") as HTMLElement;
 const reader = document.getElementById("reader") as HTMLElement;
+const progressBar = document.getElementById("reading-progress-bar") as HTMLElement;
 
 /** 缓冲区：当前 Markdown 源码（编辑结果在这里落地）。 */
 let currentText = "";
@@ -61,6 +63,16 @@ let stopWatching: (() => void) | null = null;
 let stopScrollSpy: (() => void) | null = null;
 
 type ViewMode = "render" | "raw";
+
+/** 阅读进度条：跟随当前生效的滚动容器（渲染视图 #reader / 编辑视图 #raw-view）。 */
+const readingProgress = setupReadingProgress({
+  bar: progressBar,
+  scrollers: [reader, rawView],
+  // 两个视图都隐藏 = 未打开文件，进度归零。
+  getActive: () =>
+    content.hidden && rawView.hidden ? null : rawView.hidden ? reader : rawView,
+  observe: [content],
+});
 
 // ============ 文本格式保持（行尾 / BOM） ============
 
@@ -160,6 +172,7 @@ function setViewMode(mode: ViewMode): void {
     rawView.scrollTop = max > 0 ? ratio * max : 0;
     rawView.focus({ preventScroll: true });
   }
+  readingProgress.refresh();
 }
 
 /**
@@ -176,6 +189,8 @@ async function render(text: string): Promise<void> {
   await renderMermaidBlocks(content);
   // 更新 TOC（在异步渲染完成后提取，避免标题遗漏）。
   updateToc();
+  // 内容高度已定，重算阅读进度。
+  readingProgress.refresh();
 }
 
 /**
@@ -217,6 +232,7 @@ function showEmpty(): void {
   reader.classList.remove("raw-mode");
   fileInfo.textContent = "未打开文件";
   document.title = "MD Viewer";
+  readingProgress.refresh();
   btnToggle.disabled = true;
   btnSave.disabled = true;
   btnExport.disabled = true;
@@ -351,6 +367,7 @@ function toggleView(): void {
   void render(currentText).then(() => {
     const max = reader.scrollHeight - reader.clientHeight;
     reader.scrollTop = max > 0 ? ratio * max : 0;
+    readingProgress.refresh();
   });
 }
 
