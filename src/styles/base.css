@@ -369,15 +369,6 @@ html[data-platform="macos"] #toolbar {
   padding: 8px;
 }
 
-#empty-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  color: var(--fg-muted);
-  font-size: 15px;
-}
-
 /* ============ 原文视图（可编辑 textarea，编辑器式满铺） ============ */
 .raw-view {
   display: block;
@@ -399,6 +390,12 @@ html[data-platform="macos"] #toolbar {
   color: var(--fg);
   caret-color: var(--accent);
   tab-size: 4;
+}
+
+/* 空白草稿的占位提示：弱化显示，不干扰输入。 */
+.raw-view::placeholder {
+  color: var(--fg-muted);
+  opacity: 0.7;
 }
 
 /* 编辑模式：编辑区铺满阅读区、内部滚动（无外边距、圆角、阴影）。

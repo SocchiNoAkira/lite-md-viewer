@@ -13,7 +13,16 @@ import {
   onOpenFileRequest,
   getFontSize,
   setFontSize,
+  isTauri,
 } from "./tauri";
+import {
+  deriveUiState,
+  hasExportableContent,
+  defaultMarkdownName,
+  defaultHtmlName,
+  DRAFT_DISPLAY_NAME,
+  type ViewMode,
+} from "./document-state";
 import { setupCopyButtons } from "./utils/copy-code";
 import { setupReadingProgress } from "./utils/progress";
 import { renderKatex, renderMermaidBlocks } from "./utils/lazy-load";
@@ -32,7 +41,6 @@ const btnTheme = document.getElementById("btn-theme") as HTMLButtonElement;
 const btnToggle = document.getElementById("btn-toggle") as HTMLButtonElement;
 const btnFullscreen = document.getElementById("btn-fullscreen") as HTMLButtonElement;
 const fileInfo = document.getElementById("file-info") as HTMLSpanElement;
-const emptyState = document.getElementById("empty-state") as HTMLDivElement;
 const content = document.getElementById("content") as HTMLElement;
 const rawView = document.getElementById("raw-view") as HTMLTextAreaElement;
 const recentMenu = document.getElementById("recent-menu") as HTMLDivElement;
@@ -41,6 +49,8 @@ const tocNav = document.getElementById("toc-nav") as HTMLElement;
 const reader = document.getElementById("reader") as HTMLElement;
 const progressBar = document.getElementById("reading-progress-bar") as HTMLElement;
 
+/** 当前是否为未命名草稿（启动时的空白编辑页，尚未保存到磁盘）。 */
+let isDraft = true;
 /** 缓冲区：当前 Markdown 源码（编辑结果在这里落地）。 */
 let currentText = "";
 /** 当前文件名（用于标题展示）。 */
@@ -62,13 +72,11 @@ let stopWatching: (() => void) | null = null;
 /** 取消 scroll-spy 的函数。 */
 let stopScrollSpy: (() => void) | null = null;
 
-type ViewMode = "render" | "raw";
-
 /** 阅读进度条：跟随当前生效的滚动容器（渲染视图 #reader / 编辑视图 #raw-view）。 */
 const readingProgress = setupReadingProgress({
   bar: progressBar,
   scrollers: [reader, rawView],
-  // 两个视图都隐藏 = 未打开文件，进度归零。
+  // 两个视图都隐藏 = 初始化前，进度归零。
   getActive: () =>
     content.hidden && rawView.hidden ? null : rawView.hidden ? reader : rawView,
   observe: [content],
@@ -97,16 +105,32 @@ function restoreText(text: string): string {
 
 // ============ 状态显示 ============
 
-/** 同步标题（未保存标记）与保存按钮可用性。 */
+/** 当前生效的 Markdown 文本：编辑视图以编辑区为准，预览视图以缓冲区为准。 */
+function activeText(): string {
+  return rawView.hidden ? currentText : rawView.value;
+}
+
+/** 同步标题、文件信息与按钮状态（由纯函数推导，见 document-state.ts）。 */
 function updateStatusUi(): void {
-  document.title = currentFileName
-    ? `${dirty ? "● " : ""}${currentFileName} - MD Viewer`
-    : "MD Viewer";
-  btnSave.disabled = !dirty;
-  if (currentPath) {
-    fileInfo.textContent = externalChangeNotice
-      ? `${currentPath}（外部已修改）`
-      : currentPath;
+  const ui = deriveUiState({
+    kind: isDraft ? "draft" : "file",
+    view: rawView.hidden ? "render" : "raw",
+    dirty,
+    hasContent: hasExportableContent(activeText()),
+    fileName: currentFileName,
+    filePath: currentPath,
+    externalChangeNotice,
+  });
+  document.title = ui.title;
+  btnToggle.textContent = ui.toggleLabel;
+  btnToggle.disabled = !ui.canToggle;
+  btnSave.disabled = !ui.canSave;
+  btnExport.disabled = !ui.canExport;
+  if (isDraft) {
+    fileInfo.textContent = ui.fileInfo;
+    fileInfo.title = ui.fileInfo;
+  } else if (currentPath) {
+    fileInfo.textContent = ui.fileInfo;
     fileInfo.title = currentPath;
   }
 }
@@ -114,15 +138,13 @@ function updateStatusUi(): void {
 /** 编辑区内容有变动：只置脏，不做任何渲染（保证打字性能）。 */
 function markEdited(): void {
   contentStale = true;
-  if (!dirty) {
-    dirty = true;
-    updateStatusUi();
-  }
+  dirty = true;
+  updateStatusUi();
 }
 
-/** 把编辑区内容同步到缓冲区（仅编辑视图且有未保存修改时）。 */
+/** 把编辑区内容同步到缓冲区（编辑视图可见时同步）。 */
 function syncBufferFromEditor(): void {
-  if (!rawView.hidden && dirty) {
+  if (!rawView.hidden) {
     currentText = rawView.value;
   }
 }
@@ -130,7 +152,7 @@ function syncBufferFromEditor(): void {
 /** 有未保存修改时确认一次；返回 false 表示用户取消。 */
 function confirmDiscard(): boolean {
   if (!dirty) return true;
-  return window.confirm("当前文件有未保存的修改，确定放弃并继续吗？");
+  return window.confirm("当前文档有未保存的修改，确定放弃并继续吗？");
 }
 
 /**
@@ -164,8 +186,7 @@ function setViewMode(mode: ViewMode): void {
 
   rawView.hidden = !isRaw;
   content.hidden = isRaw;
-  emptyState.hidden = currentFileName !== null;
-  btnToggle.textContent = isRaw ? "预览" : "编辑";
+  updateStatusUi();
 
   if (isRaw) {
     const max = rawView.scrollHeight - rawView.clientHeight;
@@ -181,7 +202,6 @@ function setViewMode(mode: ViewMode): void {
 async function render(text: string): Promise<void> {
   content.innerHTML = renderMarkdown(text);
   setupCopyButtons(content);
-  emptyState.hidden = true;
   content.hidden = false;
   contentStale = false;
   // 异步渲染数学公式 + Mermaid（懒加载，无则跳过）。
@@ -217,36 +237,31 @@ function updateToc(): void {
 }
 
 /**
- * 显示"未打开文件"的空状态。
+ * 重置为一张空白草稿并进入编辑态（启动初始页 / 读取失败回退）。
  */
-function showEmpty(): void {
+function newDocument(): void {
+  if (stopWatching) {
+    stopWatching();
+    stopWatching = null;
+  }
+  if (stopScrollSpy) {
+    stopScrollSpy();
+    stopScrollSpy = null;
+  }
+  isDraft = true;
   currentText = "";
   currentFileName = null;
   currentPath = null;
   dirty = false;
   contentStale = false;
   externalChangeNotice = false;
-  emptyState.hidden = false;
-  content.hidden = true;
-  rawView.hidden = true;
-  reader.classList.remove("raw-mode");
-  fileInfo.textContent = "未打开文件";
-  document.title = "MD Viewer";
-  readingProgress.refresh();
-  btnToggle.disabled = true;
-  btnSave.disabled = true;
-  btnExport.disabled = true;
+  lineEnding = "\n";
+  hasBom = false;
   tocSidebar.hidden = true;
-  // 停止监听。
-  if (stopWatching) {
-    stopWatching();
-    stopWatching = null;
-  }
-  // 清理 scroll-spy。
-  if (stopScrollSpy) {
-    stopScrollSpy();
-    stopScrollSpy = null;
-  }
+  rawView.value = "";
+  // 进入编辑态：显示空白编辑区、更新按钮状态并聚焦。
+  setViewMode("raw");
+  readingProgress.refresh();
 }
 
 /**
@@ -299,14 +314,14 @@ async function openPath(path: string): Promise<void> {
   if (!confirmDiscard()) return;
   try {
     const text = adoptText(await readTextFile(path));
+    isDraft = false;
     currentText = text;
     currentPath = path;
     currentFileName = path.split(/[\\/]/).pop() ?? path;
     dirty = false;
+    contentStale = false;
     externalChangeNotice = false;
     updateStatusUi();
-    btnToggle.disabled = false;
-    btnExport.disabled = false;
     await render(text);
     setViewMode("render");
     // 添加到最近文件 + 刷新列表。
@@ -316,8 +331,11 @@ async function openPath(path: string): Promise<void> {
     await startWatching(path);
   } catch (err) {
     console.error("读取文件失败:", err);
-    fileInfo.textContent = `读取失败: ${String(err)}`;
-    showEmpty();
+    const message = `读取失败: ${String(err)}`;
+    // 回退到空白草稿，并在顶栏保留错误提示。
+    newDocument();
+    fileInfo.textContent = message;
+    fileInfo.title = message;
   }
 }
 
@@ -353,7 +371,6 @@ async function initOpenFileChannel(): Promise<void> {
 
 /** 切换渲染/编辑视图。 */
 function toggleView(): void {
-  if (!currentFileName) return;
   if (rawView.hidden) {
     setViewMode("raw");
     return;
@@ -380,16 +397,17 @@ function toggleView(): void {
  * 浏览器环境下退化为下载副本。
  */
 async function saveMarkdown(saveAs = false): Promise<void> {
-  if (!currentFileName) return;
+  // 空白草稿没有可保存的内容。
+  if (isDraft && !dirty) return;
   syncBufferFromEditor();
 
   let path = currentPath;
   if (!path || saveAs) {
-    const defaultName = currentFileName || "untitled.md";
+    const defaultName = defaultMarkdownName(currentFileName);
     const picked = await saveFileDialog(defaultName, "md");
     if (!picked) {
-      // 对话框不可用（浏览器调试）：直接下载一份。
-      if (!path) {
+      // 仅浏览器环境（无原生对话框）退化为下载；Tauri 里取消则保持原状态。
+      if (!isTauri()) {
         downloadBlob(
           new Blob([currentText], { type: "text/markdown;charset=utf-8" }),
           defaultName
@@ -403,7 +421,8 @@ async function saveMarkdown(saveAs = false): Promise<void> {
   try {
     await writeTextFile(path, restoreText(currentText));
     if (path !== currentPath) {
-      // 另存为：后续保存与监听都指向新文件。
+      // 草稿首次保存 / 另存为：后续保存与监听都指向新文件。
+      isDraft = false;
       currentPath = path;
       currentFileName = path.split(/[\\/]/).pop() ?? path;
       await startWatching(path);
@@ -413,7 +432,8 @@ async function saveMarkdown(saveAs = false): Promise<void> {
     dirty = false;
     externalChangeNotice = false;
     updateStatusUi();
-    if (currentPath) fileInfo.textContent = `${currentPath}（已保存）`;
+    fileInfo.textContent = `${path}（已保存）`;
+    fileInfo.title = path;
   } catch (err) {
     console.error("保存失败:", err);
     fileInfo.textContent = `保存失败: ${String(err)}`;
@@ -529,11 +549,9 @@ rawView.addEventListener("keydown", (e) => {
  * 导出当前渲染结果为自包含 HTML。
  */
 async function exportHtml(): Promise<void> {
-  if (!currentText) return;
   syncBufferFromEditor();
-  const name = currentFileName ?? "export";
-  const baseName = name.replace(/\.[^.]+$/, "");
-  const defaultName = `${baseName}.html`;
+  if (!hasExportableContent(currentText)) return;
+  const defaultName = defaultHtmlName(currentFileName);
 
   // 编辑后渲染区可能落后于缓冲区：先刷新一次，导出内容才与编辑一致。
   if (contentStale) {
@@ -550,14 +568,14 @@ async function exportHtml(): Promise<void> {
     }
   }
 
-  const html = await buildExportHtml(name);
+  const html = await buildExportHtml(currentFileName ?? DRAFT_DISPLAY_NAME);
 
   // Tauri 环境：保存对话框 + 写文件；浏览器环境：直接下载。
   const path = await saveFileDialog(defaultName, "html");
   if (path) {
     await writeTextFile(path, html);
-  } else {
-    // 降级：浏览器直接下载。
+  } else if (!isTauri()) {
+    // 降级：浏览器直接下载；Tauri 里取消则不做任何事。
     downloadBlob(new Blob([html], { type: "text/html;charset=utf-8" }), defaultName);
   }
 }
@@ -629,8 +647,8 @@ void onFileDrop((path) => {
   }
 });
 
-// 初始状态。
-showEmpty();
+// 初始状态：直接进入空白草稿编辑页。
+newDocument();
 
 // 初始化最近文件菜单。
 void refreshRecentMenu();

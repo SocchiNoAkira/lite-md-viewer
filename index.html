@@ -61,9 +61,8 @@
       </div>
       <div id="main-area">
         <main id="reader">
-          <div id="empty-state">打开一个 .md 文件开始预览</div>
           <article id="content" class="markdown-body" hidden></article>
-          <!-- 原文视图即编辑器：直接在 Markdown 源码上修改。 -->
+          <!-- 原文视图即编辑器：初始空白草稿与「编辑」模式共用。 -->
           <textarea
             id="raw-view"
             class="raw-view"
@@ -71,6 +70,7 @@
             spellcheck="false"
             autocomplete="off"
             autocapitalize="off"
+            placeholder="在这里输入 Markdown，点击「预览」查看渲染效果"
             hidden
           ></textarea>
         </main>
