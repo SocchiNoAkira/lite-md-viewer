@@ -92,6 +92,15 @@ md.renderer.rules.block_math = (tokens, idx) => {
   return `<div class="math-block" data-tex="${escapeAttr(tex)}">\\[${escapeHtml(tex)}\\]</div>`;
 };
 
+// ============ 表格滚动容器 ============
+
+/**
+ * 给表格套一层横向滚动容器：宽表格在文档纸内部滚动，
+ * 避免撑宽 #reader 产生横向滚动与右侧大片空白。
+ */
+md.renderer.rules.table_open = () => `<div class="table-wrap"><table>\n`;
+md.renderer.rules.table_close = () => `</table></div>\n`;
+
 // ============ 代码块 fence ============
 
 /**

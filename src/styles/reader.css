@@ -20,6 +20,7 @@
     var(--bg-paper-grad-from),
     var(--bg-paper-grad-to)
   );
+  border: 1px solid var(--border-soft);
   border-radius: 12px;
   box-shadow: var(--paper-shadow);
 }
@@ -153,6 +154,14 @@
 }
 
 /* ============ 表格 ============ */
+/* 外层滚动容器：宽表格在文档纸内部横向滚动，不撑宽页面。 */
+.markdown-body .table-wrap {
+  max-width: 100%;
+  margin: 1.2em 0;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
 .markdown-body table {
   border-collapse: separate;
   border-spacing: 0;
@@ -162,6 +171,10 @@
   border-radius: 10px;
   overflow: hidden;
   font-size: 0.95em;
+}
+
+.markdown-body .table-wrap table {
+  margin: 0;
 }
 
 .markdown-body th,
@@ -194,6 +207,15 @@
   border: none;
   border-top: 2px solid var(--border-soft);
   margin: 2em 0;
+}
+
+/* ============ 公式 / Mermaid 溢出兜底 ============ */
+/* 超宽内容在各自容器内横向滚动，避免撑宽整个阅读区。 */
+.markdown-body .math-block,
+.markdown-body pre.mermaid-placeholder,
+.markdown-body pre.mermaid-rendered {
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 /* ============ 滚动条 ============ */
