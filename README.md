@@ -44,8 +44,8 @@ npm run tauri build   # 打包发布版
 
 | 平台 | 分发文件 | 说明 |
 |---|---|---|
-| macOS | `dmg/MD Viewer_0.1.0_*.dmg` | 镜像内含 `macos/MD Viewer.app`；Apple Silicon 出 aarch64，Intel 出 x64 |
-| Windows | `nsis/MD Viewer_0.1.0_x64-setup.exe` | NSIS 安装包，免管理员，自动注册 `.md` 文件关联 |
+| macOS | `dmg/MD Viewer_0.2.1_*.dmg` | 镜像内含 `macos/MD Viewer.app`；Apple Silicon 出 aarch64，Intel 出 x64 |
+| Windows | `nsis/MD Viewer_0.2.1_x64-setup.exe` | NSIS 安装包，免管理员，自动注册 `.md` 文件关联 |
 
 注意事项：
 

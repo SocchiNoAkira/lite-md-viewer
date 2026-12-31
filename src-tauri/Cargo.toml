@@ -1,6 +1,6 @@
 [package]
 name = "md-viewer"
-version = "0.1.0"
+version = "0.2.1"
 description = "轻量级 Markdown 预览器"
 authors = ["md-viewer"]
 edition = "2021"
