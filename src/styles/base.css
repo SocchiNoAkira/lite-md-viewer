@@ -232,7 +232,10 @@ html[data-platform="windows"] body {
 
 /* ============ 液态玻璃材质（Liquid Glass） ============ */
 /* 中性玻璃面板：半透明填充 + 单色高光边框 + 镜面高光 + 内辉光 + 顶部 sheen。
- * backdrop-filter 仅做模糊，不改变背景色相。 */
+ * 仅浮在正文上的 #recent-menu 在全平台保留 backdrop-filter；
+ * Windows / 浏览器 / 导出 HTML 中 #toolbar、#toc-sidebar、.raw-view 背后无重叠正文
+ * （Windows 窗口级模糊已由 DWM Acrylic 完成），省略网页层 blur 以大幅降低 GPU 合成开销；
+ * macOS 保守保留网页层 -webkit-backdrop-filter，防止 macOS 26 Clear 透底差异。 */
 #toolbar,
 #toc-sidebar,
 #recent-menu,
@@ -244,13 +247,19 @@ html[data-platform="windows"] body {
     linear-gradient(180deg, var(--glass-fill-from), var(--glass-fill-to))
       padding-box,
     var(--glass-border) border-box;
-  -webkit-backdrop-filter: blur(24px);
-  backdrop-filter: blur(24px);
   box-shadow:
     var(--glass-shadow),
     inset 0 1px 0 var(--glass-rim),
     inset 0 0 0 1px var(--glass-edge),
     inset 0 0 24px var(--glass-inner-glow);
+}
+
+#recent-menu,
+html[data-platform="macos"] #toolbar,
+html[data-platform="macos"] #toc-sidebar,
+html[data-platform="macos"] .raw-view {
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
 }
 
 /* ============ 工具栏（悬浮液态玻璃胶囊） ============ */
@@ -501,6 +510,8 @@ html[data-platform="macos"] #toolbar {
   border-radius: 20px;
   outline: none;
   resize: none;
+  /* 隔离编辑区输入时的布局与绘制失效范围 */
+  contain: strict;
   --glass-fill-from: var(--glass-paper-from);
   --glass-fill-to: var(--glass-paper-to);
   box-shadow:
@@ -537,7 +548,8 @@ html[data-platform="macos"] #toolbar {
 #reader.raw-mode .raw-view {
   flex: 1;
   min-height: 0;
-  height: auto;
+  /* 显式确定高度，避免 Safari 15.4+ 在 flex 行容器内结合 contain: strict 时误折叠替换元素高度。 */
+  height: 100%;
 }
 
 /* ============ 菜单弹出动效 ============ */

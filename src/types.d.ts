@@ -1,12 +1,8 @@
-// Third-party modules without bundled type declarations.
-
-/** markdown-it-task-lists：无官方类型，忽略。 */
-declare module "markdown-it-task-lists";
+// Third-party modules and Vite asset queries without bundled type declarations.
 
 /** markdown-it-emoji v3：ESM 具名导出 bare/light/full，类型声明缺失。 */
 declare module "markdown-it-emoji" {
   import type MarkdownIt from "markdown-it";
-  import type Token from "markdown-it/lib/token.mjs";
 
   export interface EmojiPlugin {
     (md: MarkdownIt): void;
@@ -24,3 +20,9 @@ declare module "markdown-it-emoji" {
 
 /** CSS 动态 import（Vite 支持），TS 无类型。 */
 declare module "*.css";
+
+/** Vite Worker URL 导入查询（用于 Worker 启动 + macOS < 12 同文件降级 import）。 */
+declare module "*?worker&url" {
+  const src: string;
+  export default src;
+}

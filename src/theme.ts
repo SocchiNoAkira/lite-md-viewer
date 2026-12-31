@@ -42,11 +42,12 @@ export function toggleTheme(): Theme {
 }
 
 /** 初始化：应用当前主题，并监听系统主题变化（仅当用户未手动指定时跟随）。 */
-export function initTheme(): void {
+export function initTheme(onSystemThemeChange?: () => void): void {
   applyTheme(getTheme());
   media.addEventListener("change", (e) => {
     if (!localStorage.getItem(STORAGE_KEY)) {
       applyTheme(e.matches ? "dark" : "light");
+      onSystemThemeChange?.();
     }
   });
 }

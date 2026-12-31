@@ -22,6 +22,16 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
+  /* 精准跳过离屏大代码块排版/绘制，同时按精确行数预估高度防止滚动条跳动。 */
+  content-visibility: auto;
+  contain-intrinsic-block-size: calc(58px + var(--code-lines, 6) * 1.364em);
+  contain-intrinsic-block-size: auto calc(58px + var(--code-lines, 6) * 1.364em);
+}
+
+@media print {
+  .markdown-body pre.code-block {
+    content-visibility: visible;
+  }
 }
 
 /* 代码块头部栏 */

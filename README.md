@@ -18,11 +18,11 @@
 | 层 | 选型 |
 |---|---|
 | 应用框架 | Tauri 2（Rust 后端 + 系统 WebView） |
-| 前端 | Vanilla TypeScript + Vite 5（无 UI 框架） |
-| Markdown | markdown-it 14 + 插件（anchor / emoji / task-lists） |
-| 安全 | DOMPurify 3 |
-| 代码高亮 | highlight.js 11 |
-| 图表 / 公式 | Mermaid + KaTeX（懒加载，不进首屏） |
+| 前端 | Vanilla TypeScript + Vite 6（无 UI 框架） |
+| Markdown | markdown-it 14 + markdown-it-emoji + 内置 O(T)/O(N) 锚点与任务列表插件（Web Worker 解析） |
+| 安全 | DOMPurify 3（按需加载，DocumentFragment 直挂） |
+| 代码高亮 | highlight.js 11（Worker 内 29 门语言按需动态加载） |
+| 图表 / 公式 | Mermaid + KaTeX（懒加载，不进首屏；KaTeX 仅保留 woff2 并去重） |
 | macOS / Windows 玻璃效果 | window-vibrancy 0.8（NSGlassEffectView / vibrancy / Acrylic / Mica） |
 
 ## 环境要求
@@ -69,18 +69,20 @@ CI：`.github/workflows/build.yml` 在推送 `v*` tag 或手动触发时自动�
 ```
 md-viewer/
 ├── src/                        # 前端（TypeScript）
-│   ├── main.ts                 # 入口（工具栏 / 打开 / 监听 / 导出）
+│   ├── main.ts                 # 入口（工具栏 / 打开 / 零拷贝编辑 / 监听 / 导出）
 │   ├── document-state.ts       # 文档状态推导纯函数（标题 / 按钮 / 默认文件名）
-│   ├── renderer.ts             # Markdown 渲染管线（markdown-it + 插件）
-│   ├── highlight.ts            # 代码高亮
+│   ├── renderer.ts             # 主线程渲染协调器（Worker 调度 / 渐进挂载 / 视口渲染 / 降级）
+│   ├── render-worker.ts        # 独立 ES Module Worker（Markdown 解析 / 分片 / 异步高亮）
+│   ├── markdown-plugins.ts     # 内置 O(T) 标题锚点与 O(N) 任务列表插件
+│   ├── highlight.ts            # 代码高亮（29 门语言动态拆包 + subLanguage 依赖表）
 │   ├── theme.ts                # 暗/亮主题
-│   ├── toc.ts                  # TOC 大纲 + scroll-spy
-│   ├── export.ts               # 导出 HTML
-│   ├── tauri.ts                # Tauri 后端能力封装
-│   ├── styles/                 # 样式
-│   └── utils/                  # 复制代码 / 懒加载 / 大文件
+│   ├── toc.ts                  # TOC 大纲渲染（容器委托，无逐项监听）
+│   ├── export.ts               # 自包含 HTML 导出（按需加载）
+│   ├── tauri.ts                # Tauri 后端封装（二进制 IPC / 竞态安全监听 / 拖放）
+│   ├── styles/                 # 样式（按平台保留 macOS 玻璃模糊 / 离屏跳过排版）
+│   └── utils/                  # 复制委托 / 统一滚动调度 / 懒加载 / LRU 缓存 / 大文件阈值
 ├── src-tauri/                  # Rust 后端
-│   ├── src/                    # lib / commands / watcher / open_file / macos
+│   ├── src/                    # lib / commands / watcher / open_file / macos / windows
 │   ├── tauri.conf.json         # 主配置（跨平台）
 │   ├── tauri.macos.conf.json   # macOS 专属（液态玻璃 / Overlay 标题栏 / 红绿灯定位）
 │   ├── capabilities/           # 权限配置（核心 + 对话框 + 窗口拖动）

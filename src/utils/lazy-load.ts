@@ -1,134 +1,115 @@
 /**
- * lazy-load.ts — 动态 import 封装（KaTeX / Mermaid 懒加载，Phase 6）。
+ * lazy-load.ts — KaTeX / Mermaid 懒加载与安全渲染工具。
  *
- * 这两个库体积大（KaTeX ~1MB，Mermaid ~2MB+），首屏不应加载。
- * 只在文档中真正出现公式/图表时才动态 import，之后缓存结果。
+ * - KaTeX 留在主线程与 Mermaid 共享去重后的单份 0.19.x（避免 Vite Worker 重复打包）；
+ * - 仅在文档确实包含公式 / Mermaid 时才按需动态 import，并支持两者并行加载；
+ * - Mermaid 仅在主题变化时调用 initialize()，渲染异常时清理 document.body 残留临时节点。
  */
 
-import type MarkdownIt from "markdown-it";
+export type KatexModule = typeof import("katex")["default"];
+export type MermaidModule = typeof import("mermaid")["default"];
 
 // ============ KaTeX ============
 
-let katexPromise: Promise<typeof import("katex")> | null = null;
+let katexPromise: Promise<KatexModule> | null = null;
 
-/** 懒加载 KaTeX，返回模块（缓存）。 */
-export function loadKatex(): Promise<typeof import("katex")> {
+/** 懒加载 KaTeX 与精简后的 woff2-only 样式（缓存单例）。 */
+export function loadKatex(): Promise<KatexModule> {
   if (!katexPromise) {
-    // 同时懒加载 KaTeX 的 CSS（Vite 支持动态 import CSS）。
     katexPromise = Promise.all([
       import("katex"),
       import("katex/dist/katex.min.css"),
-    ]).then(([mod]) => mod);
+    ])
+      .then(([mod]) => mod.default ?? (mod as unknown as KatexModule))
+      .catch((err) => {
+        katexPromise = null;
+        throw err;
+      });
   }
   return katexPromise;
 }
 
+/** 用已加载的 KaTeX 渲染单条公式为 HTML 字符串。 */
+export function renderKatexToString(
+  katex: KatexModule,
+  tex: string,
+  displayMode: boolean
+): string {
+  return katex.renderToString(tex, {
+    displayMode,
+    throwOnError: false,
+  });
+}
+
 // ============ Mermaid ============
 
-let mermaidPromise: Promise<typeof import("mermaid")> | null = null;
+let mermaidPromise: Promise<MermaidModule> | null = null;
+let initializedMermaidTheme: string | null = null;
+let mermaidSeq = 0;
+/** 串行化 mermaid.render() 调用，防止视口渲染与导出并发进入非重入的 Mermaid 渲染器。 */
+let mermaidRenderChain: Promise<unknown> = Promise.resolve();
 
-/** 懒加载 Mermaid，返回模块（缓存）。 */
-export function loadMermaid(): Promise<typeof import("mermaid")> {
+/** 懒加载 Mermaid（缓存单例）。 */
+export function loadMermaid(): Promise<MermaidModule> {
   if (!mermaidPromise) {
-    mermaidPromise = import("mermaid");
+    mermaidPromise = import("mermaid")
+      .then((mod) => mod.default)
+      .catch((err) => {
+        mermaidPromise = null;
+        throw err;
+      });
   }
   return mermaidPromise;
 }
 
-/**
- * Mermaid 渲染需要 DOM 插入后执行，因此这个扩展只负责占位：
- * 把 ```mermaid 代码块替换成带 data-mermaid 的 <pre>，由渲染后处理阶段统一调用 mermaid.run。
- *
- * 这个函数作为 markdown-it 的自定义 fence 规则调用。
- */
-export function mermaidFence(
-  md: MarkdownIt
-): (tokens: any[], idx: number) => string {
-  return (_tokens: any[], idx: number): string => {
-    const token = _tokens[idx];
-    const code = token.content.trim();
-    // 占位：先渲染普通代码块结构，mermaid 初始化阶段会替换 innerHTML 为 SVG。
-    return `<pre class="mermaid-placeholder" data-mermaid="${encodeURIComponent(code)}"><code class="language-mermaid">${md.utils.escapeHtml(code)}</code></pre>`;
-  };
+/** 获取当前文档对应的 Mermaid 主题名。 */
+export function currentMermaidTheme(): "dark" | "default" {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "default";
 }
 
-/**
- * 处理渲染后 DOM 中所有 mermaid 占位块，调用 mermaid 渲染为 SVG。
- */
-export async function renderMermaidBlocks(container: HTMLElement): Promise<void> {
-  const placeholders = container.querySelectorAll<HTMLElement>(
-    ".mermaid-placeholder"
-  );
-  if (placeholders.length === 0) return;
+/** 仅在主题变化时初始化 Mermaid，避免每次渲染重复配置开销。 */
+function ensureMermaidInitialized(mermaid: MermaidModule, theme: "dark" | "default"): void {
+  if (initializedMermaidTheme === theme) return;
+  mermaid.initialize({
+    startOnLoad: false,
+    theme,
+    securityLevel: "strict",
+  });
+  initializedMermaidTheme = theme;
+}
 
-  try {
-    const mermaid = await loadMermaid();
-    mermaid.default.initialize({
-      startOnLoad: false,
-      theme: document.documentElement.dataset.theme === "dark" ? "dark" : "default",
-      securityLevel: "strict",
-    });
+/** 清理 Mermaid 渲染失败或中断后可能残留在 document.body 上的孤立临时节点。 */
+function cleanupMermaidTempNodes(renderId: string): void {
+  const wrapper = document.getElementById(`d${renderId}`);
+  if (wrapper && wrapper.parentElement === document.body) {
+    wrapper.remove();
+  }
+  const stray = document.getElementById(renderId);
+  if (stray && stray.parentElement === document.body) {
+    stray.remove();
+  }
+}
 
-    for (const ph of Array.from(placeholders)) {
-      const code = decodeURIComponent(ph.dataset.mermaid ?? "");
-      try {
-        const { svg } = await mermaid.default.render(
-          `mermaid-${Math.random().toString(36).slice(2, 10)}`,
-          code
-        );
-        ph.innerHTML = svg;
-        ph.classList.remove("mermaid-placeholder");
-        ph.classList.add("mermaid-rendered");
-      } catch (err) {
-        // 渲染失败：保留原代码块，标红提示。
-        ph.classList.add("mermaid-error");
-        ph.title = `Mermaid 渲染失败: ${String(err)}`;
-      }
+/** 串行渲染单个 Mermaid 图表为 SVG 字符串，失败时自动清理临时节点并抛出异常。 */
+export function renderMermaidSvg(
+  mermaid: MermaidModule,
+  code: string,
+  theme: "dark" | "default"
+): Promise<string> {
+  const task = mermaidRenderChain.then(async () => {
+    ensureMermaidInitialized(mermaid, theme);
+    const renderId = `mermaid-${++mermaidSeq}-${Math.random().toString(36).slice(2, 8)}`;
+    try {
+      const { svg } = await mermaid.render(renderId, code);
+      return svg;
+    } finally {
+      cleanupMermaidTempNodes(renderId);
     }
-  } catch (err) {
-    console.error("加载 Mermaid 失败:", err);
-  }
-}
-
-/**
- * 处理渲染后 DOM 中所有 KaTeX 公式（$...$ 行内 + $$...$$ 块级）。
- * 由 renderer 在 markdown-it 输出后统一调用。
- */
-export async function renderKatex(container: HTMLElement): Promise<void> {
-  const hasMath =
-    container.querySelector(".math-inline, .math-block, .katex") !== null;
-  if (!hasMath) return;
-
-  try {
-    const katex = await loadKatex();
-    const katexModule = katex.default ?? katex;
-
-    // 块级公式
-    container.querySelectorAll<HTMLElement>(".math-block").forEach((el) => {
-      const tex = el.dataset.tex ?? "";
-      try {
-        el.innerHTML = katexModule.renderToString(tex, {
-          displayMode: true,
-          throwOnError: false,
-        });
-      } catch (err) {
-        console.error("KaTeX 块级渲染失败:", err);
-      }
-    });
-
-    // 行内公式
-    container.querySelectorAll<HTMLElement>(".math-inline").forEach((el) => {
-      const tex = el.dataset.tex ?? "";
-      try {
-        el.innerHTML = katexModule.renderToString(tex, {
-          displayMode: false,
-          throwOnError: false,
-        });
-      } catch (err) {
-        console.error("KaTeX 行内渲染失败:", err);
-      }
-    });
-  } catch (err) {
-    console.error("加载 KaTeX 失败:", err);
-  }
+  });
+  // 无论单张图表成功或失败，都不阻断队列中后续图表的渲染。
+  mermaidRenderChain = task.then(
+    () => undefined,
+    () => undefined
+  );
+  return task;
 }

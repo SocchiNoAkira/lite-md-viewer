@@ -1,41 +1,50 @@
 /**
- * export.ts — 导出 HTML（自包含，Phase 5）。
+ * export.ts — 导出自包含单文件 HTML。
  *
- * 生成一个单文件 HTML：内联当前样式 + 高亮配色 + 渲染后的 Markdown。
- * 用户在任意浏览器打开即可看到与预览器一致的效果。
+ * - 修复原非 100% 字号导出为无效 CSS `font-size: 1.2;` 的缺陷（现改为 `${fontSize}%`）；
+ * - 导出样式表改为 Promise.all 并行拉取，并按当前 <link> 集合缓存（动态加载 KaTeX CSS 后自动更新）；
+ * - 导出 HTML 中显式将 content-visibility 设为 visible，确保离线浏览器打开与打印完整呈现。
  */
 
-/** 收集应用内联的 CSS（从 <link> 或已打包的构建产物）。 */
-async function collectStyles(): Promise<string> {
-  // 开发环境：样式通过 <style> 或 vite 注入的 <style> 标签。
-  // 生产环境：vite 会把 CSS 打成 <link rel="stylesheet">。
-  const chunks: string[] = [];
+let cachedLinkKey = "";
+let cachedLinkCss = "";
 
-  // 1. 收集 <style> 标签内容。
+/** 收集应用样式（<style> 内联 + 并行拉取 <link rel="stylesheet"> 并按链接集合缓存）。 */
+async function collectStyles(): Promise<string> {
+  const inlineChunks: string[] = [];
+
   document.querySelectorAll("style").forEach((s) => {
-    chunks.push(s.textContent ?? "");
+    if (s.textContent) inlineChunks.push(s.textContent);
   });
 
-  // 2. 收集 <link rel="stylesheet"> 的内容（fetch 本地资源）。
-  const links = document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]');
-  for (const link of links) {
-    try {
-      const resp = await fetch(link.href);
-      if (resp.ok) {
-        chunks.push(await resp.text());
-      }
-    } catch (err) {
-      console.warn("无法获取样式表:", link.href, err);
+  const links = Array.from(
+    document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')
+  );
+  const hrefs = links.map((l) => l.href);
+  const linkKey = hrefs.join("\0");
+
+  if (hrefs.length > 0) {
+    if (linkKey !== cachedLinkKey) {
+      const fetched = await Promise.all(
+        hrefs.map(async (href) => {
+          try {
+            const resp = await fetch(href);
+            return resp.ok ? await resp.text() : "";
+          } catch (err) {
+            console.warn("无法获取样式表:", href, err);
+            return "";
+          }
+        })
+      );
+      cachedLinkCss = fetched.filter(Boolean).join("\n\n");
+      cachedLinkKey = linkKey;
+    }
+    if (cachedLinkCss) {
+      inlineChunks.push(cachedLinkCss);
     }
   }
 
-  return chunks.join("\n\n");
-}
-
-/** 当前渲染后的正文 HTML。 */
-function currentBodyHtml(): string {
-  const content = document.getElementById("content");
-  return content ? content.innerHTML : "";
+  return inlineChunks.join("\n\n");
 }
 
 /** 当前主题（导出时保留）。 */
@@ -43,19 +52,28 @@ function currentTheme(): string {
   return document.documentElement.dataset.theme ?? "light";
 }
 
-/** 当前字号百分比。 */
-function currentFontSize(): string {
-  return document.documentElement.style.getPropertyValue("--reader-font-scale") || "1";
-}
-
 /**
  * 生成自包含 HTML 字符串。
+ *
+ * @param title    页面标题
+ * @param fontSize 当前字号百分比（80~160，默认 100）
+ * @param bodyHtml 已完成全部异步渲染的纯净正文 HTML（缺省读取 #content）
  */
-export async function buildExportHtml(title: string): Promise<string> {
+export async function buildExportHtml(
+  title: string,
+  fontSize = 100,
+  bodyHtml?: string
+): Promise<string> {
   const css = await collectStyles();
-  const body = currentBodyHtml();
+  const body =
+    bodyHtml !== undefined
+      ? bodyHtml
+      : (document.getElementById("content")?.innerHTML ?? "");
   const theme = currentTheme();
-  const scale = currentFontSize();
+  const safeFontSize =
+    Number.isFinite(fontSize) && fontSize >= 80 && fontSize <= 160
+      ? Math.round(fontSize)
+      : 100;
 
   return `<!doctype html>
 <html lang="zh-CN" data-theme="${theme}">
@@ -65,8 +83,12 @@ export async function buildExportHtml(title: string): Promise<string> {
 <title>${escapeHtml(title)}</title>
 <style>
 ${css}
-/* 导出时固定字号 */
-.markdown-body { font-size: ${scale === "1" ? "100%" : scale}; }
+/* 导出时固定字号并关闭离屏跳过，保证任意浏览器与打印完整显示 */
+.markdown-body { font-size: ${safeFontSize}%; }
+.markdown-body pre.code-block,
+.markdown-body .table-wrap,
+.markdown-body .math-block,
+.markdown-body pre.mermaid-rendered { content-visibility: visible; }
 </style>
 </head>
 <body>
