@@ -95,6 +95,8 @@ export function setupScrollSpy(
 ): () => void {
   let ticking = false;
 
+  const sidebar = container.closest<HTMLElement>("#toc-sidebar");
+
   const update = (): void => {
     ticking = false;
 
@@ -114,6 +116,16 @@ export function setupScrollSpy(
     if (currentId) {
       highlightTocItem(container, currentId);
     }
+
+    // 大纲侧栏按阅读进度等比例同步滚动（顶部对顶部、底部对底部）。
+    if (sidebar) {
+      const readerMax = scrollContainer.scrollHeight - scrollContainer.clientHeight;
+      const tocMax = sidebar.scrollHeight - sidebar.clientHeight;
+      if (readerMax > 0 && tocMax > 0) {
+        const ratio = Math.min(1, Math.max(0, scrollContainer.scrollTop / readerMax));
+        sidebar.scrollTop = ratio * tocMax;
+      }
+    }
   };
 
   const onScroll = (): void => {
@@ -124,6 +136,7 @@ export function setupScrollSpy(
   };
 
   scrollContainer.addEventListener("scroll", onScroll, { passive: true });
+  update();
 
   // 返回清理函数。
   return () => {

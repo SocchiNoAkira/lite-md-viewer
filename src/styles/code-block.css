@@ -16,6 +16,7 @@
 
 .markdown-body pre.code-block {
   position: relative;
+  max-width: 100%;
   margin: 1.2em 0;
   background: var(--code-block-bg);
   border: 1px solid var(--border);
@@ -63,6 +64,7 @@
 /* 代码内容区（块级 code） */
 .markdown-body pre.code-block code {
   display: block;
+  max-width: 100%;
   padding: 14px 16px;
   overflow-x: auto;
   background: transparent;

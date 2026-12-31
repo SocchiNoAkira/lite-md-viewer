@@ -130,7 +130,10 @@
   border: 1px solid var(--code-inline-border);
   border-radius: 4px;
   padding: 0.12em 0.4em;
-  white-space: nowrap;
+  /* 长行内代码（如整串 CSS 变量）允许换行，避免撑出文档纸 */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 /* ============ 引用块 ============ */
