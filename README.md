@@ -9,7 +9,7 @@
 - **阅读**：TOC 大纲导航、暗/亮主题、字号缩放、全屏
 - **编辑**：启动即进入空白草稿编辑页，可直接输入 Markdown，点「预览」渲染，可保存为新 `.md` 文件或按渲染结果导出 HTML；已打开文件切到原文视图即变成编辑器，改完切回预览即时查看渲染效果，`Ctrl/Cmd+S` 存回原文件
 - **实用**：文件监听（外部修改自动刷新）、最近文件、导出 HTML
-- **macOS 原生质感**：液态玻璃（macOS 26+）/ vibrancy 毛玻璃（旧系统自动降级）、Overlay 无边框标题栏（红绿灯与工具栏垂直对齐、拖动工具栏空白处可移动窗口）
+- **液态玻璃界面**：中性悬浮玻璃工具栏、TOC 面板与文档纸卡片，带单色高光边、内辉光与模糊；原生背景层 macOS 用 NSGlassEffectView（macOS 26+，旧系统降级 vibrancy），Windows 用 Acrylic（Win11 DWM 原生 / Win10 SWCA，失败降级 Mica）；macOS 另支持 Overlay 无边框标题栏（红绿灯与工具栏垂直对齐、拖动工具栏空白处可移动窗口）
 
 **明确不做**：文件树、云同步、插件系统、多标签页、实时双栏预览。
 
@@ -23,7 +23,7 @@
 | 安全 | DOMPurify 3 |
 | 代码高亮 | highlight.js 11 |
 | 图表 / 公式 | Mermaid + KaTeX（懒加载，不进首屏） |
-| macOS 玻璃效果 | window-vibrancy 0.8 |
+| macOS / Windows 玻璃效果 | window-vibrancy 0.8（NSGlassEffectView / vibrancy / Acrylic / Mica） |
 
 ## 环境要求
 

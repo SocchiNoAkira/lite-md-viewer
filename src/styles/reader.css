@@ -10,19 +10,29 @@
  * - 链接 / 图片 / 列表 / 分隔线
  */
 
-/* ============ 文档纸 ============ */
+/* ============ 文档纸（磨砂液态玻璃纸） ============ */
 .markdown-body {
   max-width: 82ch;
   margin: 0 auto;
   padding: clamp(32px, 5vw, 56px) clamp(24px, 5vw, 64px);
-  background: linear-gradient(
-    180deg,
-    var(--bg-paper-grad-from),
-    var(--bg-paper-grad-to)
-  );
-  border: 1px solid var(--border-soft);
-  border-radius: 12px;
-  box-shadow: var(--paper-shadow);
+  /* 半透明玻璃纸：保持正文对比度，同时透出背后的原始颜色 */
+  --glass-fill-from: var(--glass-paper-from);
+  --glass-fill-to: var(--glass-paper-to);
+  border: 1px solid transparent;
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, var(--glass-sheen), rgba(255, 255, 255, 0) 34%)
+      padding-box,
+    linear-gradient(180deg, var(--glass-fill-from), var(--glass-fill-to))
+      padding-box,
+    var(--glass-border) border-box;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    var(--glass-paper-shadow),
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 0 24px var(--glass-inner-glow);
 }
 
 /* ============ 标题 ============ */
@@ -218,20 +228,41 @@
   overflow-x: auto;
 }
 
-/* ============ 滚动条 ============ */
-#reader::-webkit-scrollbar {
-  width: 12px;
+/* ============ 滚动条（细玻璃滑块） ============ */
+#reader::-webkit-scrollbar,
+#raw-view::-webkit-scrollbar,
+#toc-sidebar::-webkit-scrollbar,
+#recent-menu::-webkit-scrollbar,
+.markdown-body .table-wrap::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-#reader::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 6px;
+#reader::-webkit-scrollbar-track,
+#raw-view::-webkit-scrollbar-track,
+#toc-sidebar::-webkit-scrollbar-track,
+#recent-menu::-webkit-scrollbar-track,
+.markdown-body .table-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#reader::-webkit-scrollbar-thumb,
+#raw-view::-webkit-scrollbar-thumb,
+#toc-sidebar::-webkit-scrollbar-thumb,
+#recent-menu::-webkit-scrollbar-thumb,
+.markdown-body .table-wrap::-webkit-scrollbar-thumb {
+  background: var(--glass-scroll-thumb);
+  border-radius: 999px;
   border: 3px solid transparent;
   background-clip: content-box;
 }
 
-#reader::-webkit-scrollbar-thumb:hover {
-  background: var(--fg-muted);
-  background-clip: content-box;
+#reader::-webkit-scrollbar-thumb:hover,
+#raw-view::-webkit-scrollbar-thumb:hover,
+#toc-sidebar::-webkit-scrollbar-thumb:hover,
+#recent-menu::-webkit-scrollbar-thumb:hover,
+.markdown-body .table-wrap::-webkit-scrollbar-thumb:hover {
+  background: var(--glass-scroll-thumb-hover);
   border: 3px solid transparent;
+  background-clip: content-box;
 }

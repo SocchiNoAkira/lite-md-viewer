@@ -64,6 +64,39 @@
   /* 阅读进度条 */
   --progress-track: #e5e8ec;
   --progress-fill: #0969da;
+
+  /* ===== 液态玻璃（Liquid Glass）令牌 =====
+   * 中性玻璃材质：半透明着色 + 单色高光边框 + 镜面高光 + 内辉光 + sheen。
+   * 不额外叠加任何彩色氛围层，忠实呈现窗口背后的原始颜色。
+   * 文档纸保持较高不透明度，确保正文对比度不低于 4.5:1。 */
+  --glass-fill-from: rgba(255, 255, 255, 0.58);
+  --glass-fill-to: rgba(255, 255, 255, 0.48);
+  --glass-paper-from: rgba(255, 255, 255, 0.86);
+  --glass-paper-to: rgba(250, 252, 255, 0.82);
+  --glass-menu-fill-from: rgba(255, 255, 255, 0.78);
+  --glass-menu-fill-to: rgba(250, 252, 255, 0.72);
+  --glass-border: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.85),
+    rgba(255, 255, 255, 0.25) 45%,
+    rgba(255, 255, 255, 0.45)
+  );
+  --glass-rim: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.30);
+  --glass-inner-glow: rgba(255, 255, 255, 0.16);
+  --glass-sheen: rgba(255, 255, 255, 0.30);
+  --glass-shadow: 0 1px 2px rgba(15, 23, 42, 0.06),
+    0 10px 28px rgba(15, 23, 42, 0.10), 0 24px 56px rgba(15, 23, 42, 0.08);
+  --glass-paper-shadow: 0 2px 6px rgba(15, 23, 42, 0.06),
+    0 18px 44px rgba(15, 23, 42, 0.13);
+  --glass-hover: rgba(255, 255, 255, 0.55);
+  --glass-press: rgba(255, 255, 255, 0.75);
+  --glass-text-halo: 0 1px 0 rgba(255, 255, 255, 0.45);
+  --glass-track: rgba(255, 255, 255, 0.5);
+  --glass-scroll-thumb: rgba(31, 35, 40, 0.22);
+  --glass-scroll-thumb-hover: rgba(31, 35, 40, 0.38);
+  --glass-active-bg: rgba(10, 132, 255, 0.14);
+  --glass-active-fg: #0a84ff;
 }
 
 /* ============ 暗色主题 ============ */
@@ -104,6 +137,36 @@
   /* 阅读进度条 */
   --progress-track: #262c33;
   --progress-fill: #58a6ff;
+
+  /* ===== 液态玻璃（Liquid Glass）令牌（暗色） ===== */
+  --glass-fill-from: rgba(30, 32, 40, 0.56);
+  --glass-fill-to: rgba(24, 26, 33, 0.50);
+  --glass-paper-from: rgba(26, 29, 36, 0.86);
+  --glass-paper-to: rgba(21, 24, 31, 0.84);
+  --glass-menu-fill-from: rgba(32, 35, 44, 0.82);
+  --glass-menu-fill-to: rgba(26, 29, 37, 0.78);
+  --glass-border: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.35),
+    rgba(255, 255, 255, 0.08) 45%,
+    rgba(255, 255, 255, 0.16)
+  );
+  --glass-rim: rgba(255, 255, 255, 0.26);
+  --glass-edge: rgba(255, 255, 255, 0.10);
+  --glass-inner-glow: rgba(255, 255, 255, 0.07);
+  --glass-sheen: rgba(255, 255, 255, 0.10);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 32px rgba(0, 0, 0, 0.42), 0 28px 64px rgba(0, 0, 0, 0.32);
+  --glass-paper-shadow: 0 2px 8px rgba(0, 0, 0, 0.35),
+    0 20px 48px rgba(0, 0, 0, 0.5);
+  --glass-hover: rgba(255, 255, 255, 0.12);
+  --glass-press: rgba(255, 255, 255, 0.18);
+  --glass-text-halo: 0 1px 1px rgba(0, 0, 0, 0.45);
+  --glass-track: rgba(255, 255, 255, 0.12);
+  --glass-scroll-thumb: rgba(255, 255, 255, 0.20);
+  --glass-scroll-thumb-hover: rgba(255, 255, 255, 0.34);
+  --glass-active-bg: rgba(88, 166, 255, 0.18);
+  --glass-active-fg: #79c0ff;
 }
 
 /* ============ Reset ============ */
@@ -130,20 +193,26 @@ body {
   font-size: 16px;
   line-height: 1.65;
   color: var(--fg);
-  /* 应用背景：柔和渐变 */
+  /* 应用背景：柔和渐变（不叠加额外彩色层） */
   background: linear-gradient(180deg, var(--bg-app-from), var(--bg-app-to));
   background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* macOS：窗口透明，让原生液态玻璃（Liquid Glass）透出。
- * 此时应用背景改为半透明，玻璃作为真正的底层质感。 */
-html[data-platform="macos"] {
+::selection {
+  background: rgba(10, 132, 255, 0.26);
+}
+
+/* 原生平台：窗口透明，直接露出原生玻璃（macOS NSGlassEffectView / Windows Acrylic），
+ * 不额外叠加主题色或氛围层，保持背景原始颜色。 */
+html[data-platform="macos"],
+html[data-platform="windows"] {
   background: transparent;
 }
 
-html[data-platform="macos"] body {
+html[data-platform="macos"] body,
+html[data-platform="windows"] body {
   background: transparent;
 }
 
@@ -161,15 +230,37 @@ html[data-platform="macos"] body {
   min-height: 0;
 }
 
-/* ============ 工具栏（菜单栏样式） ============ */
+/* ============ 液态玻璃材质（Liquid Glass） ============ */
+/* 中性玻璃面板：半透明填充 + 单色高光边框 + 镜面高光 + 内辉光 + 顶部 sheen。
+ * backdrop-filter 仅做模糊，不改变背景色相。 */
+#toolbar,
+#toc-sidebar,
+#recent-menu,
+.raw-view {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, var(--glass-sheen), rgba(255, 255, 255, 0) 36%)
+      padding-box,
+    linear-gradient(180deg, var(--glass-fill-from), var(--glass-fill-to))
+      padding-box,
+    var(--glass-border) border-box;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 0 24px var(--glass-inner-glow);
+}
+
+/* ============ 工具栏（悬浮液态玻璃胶囊） ============ */
 #toolbar {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 6px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--toolbar-bg);
-  backdrop-filter: blur(12px);
+  margin: 10px 12px 0;
+  padding: 6px 8px;
+  border-radius: 20px;
   flex-shrink: 0;
   z-index: 10;
   flex-wrap: nowrap;
@@ -182,11 +273,11 @@ html[data-platform="macos"] #toolbar {
   padding-left: 78px;
 }
 
-/* 统一菜单栏按钮：无边框无背景，hover 高亮，文字不换行不压缩 */
+/* 统一玻璃按钮：透明底，hover/press 玻璃高亮，文字带 halo */
 #toolbar button {
   padding: 5px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: 12px;
   background: transparent;
   color: var(--fg);
   cursor: pointer;
@@ -195,37 +286,51 @@ html[data-platform="macos"] #toolbar {
   line-height: 1.4;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: background 0.12s, color 0.12s;
+  text-shadow: var(--glass-text-halo);
+  transition: background 0.16s, color 0.16s, box-shadow 0.16s, transform 0.1s;
 }
 
 #toolbar button:hover:not(:disabled) {
-  background: var(--quote-bg);
-  color: var(--accent);
+  background: var(--glass-hover);
+  color: var(--accent-strong);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
 #toolbar button:active:not(:disabled) {
-  background: var(--border-soft);
+  background: var(--glass-press);
+  transform: scale(0.97);
 }
 
 #toolbar button:disabled {
-  opacity: 0.4;
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
+#toolbar button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* ============ 阅读进度条 ============ */
-/* 紧贴工具栏下沿，与窗口等宽；填充色为蓝色，宽度由 JS 以 scaleX 驱动。 */
+/* 悬浮于工具栏下方：细玻璃轨道 + 渐变发光填充，宽度由 JS 以 scaleX 驱动。 */
 #reading-progress {
   position: relative;
   height: 3px;
   flex-shrink: 0;
+  margin: 8px 24px 0;
+  border-radius: 999px;
   overflow: hidden;
-  background: var(--progress-track);
+  background: var(--glass-track);
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
   z-index: 9;
 }
 
 #reading-progress-bar {
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   background: var(--progress-fill);
   transform: scaleX(0);
   transform-origin: left center;
@@ -233,14 +338,14 @@ html[data-platform="macos"] #toolbar {
   will-change: transform;
 }
 
-/* ============ 最近文件下拉（Phase 4） ============ */
+/* ============ 最近文件下拉（玻璃弹层） ============ */
 #recent-wrapper {
   position: relative;
 }
 
 #recent-menu {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   left: 0;
   min-width: 240px;
   max-width: 420px;
@@ -249,11 +354,12 @@ html[data-platform="macos"] #toolbar {
   flex-direction: column;
   gap: 2px;
   padding: 6px;
-  background: var(--bg-paper);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--paper-shadow);
+  border-radius: 18px;
+  --glass-fill-from: var(--glass-menu-fill-from);
+  --glass-fill-to: var(--glass-menu-fill-to);
   z-index: 100;
+  transform-origin: top left;
+  animation: glass-pop 0.16s cubic-bezier(0.2, 0.85, 0.3, 1);
 }
 
 #recent-menu .recent-item {
@@ -261,7 +367,7 @@ html[data-platform="macos"] #toolbar {
   width: 100%;
   padding: 8px 12px;
   border: none;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
   color: var(--fg);
   cursor: pointer;
@@ -271,12 +377,18 @@ html[data-platform="macos"] #toolbar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background 0.12s;
+  text-shadow: var(--glass-text-halo);
+  transition: background 0.14s, color 0.14s;
 }
 
 #recent-menu .recent-item:hover {
-  background: var(--quote-bg);
-  color: var(--accent);
+  background: var(--glass-hover);
+  color: var(--accent-strong);
+}
+
+#recent-menu .recent-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 #file-info {
@@ -285,6 +397,7 @@ html[data-platform="macos"] #toolbar {
   margin-left: 8px;
   font-size: 13px;
   color: var(--fg-muted);
+  text-shadow: var(--glass-text-halo);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -297,18 +410,18 @@ html[data-platform="macos"] #toolbar {
   overflow-x: hidden;
   /* 两侧预留等宽滚动条槽，左右留白保持相等。 */
   scrollbar-gutter: stable both-edges;
-  padding: 40px 24px 64px;
+  padding: 28px 24px 48px;
   min-width: 0;
 }
 
-/* ============ TOC 大纲侧栏（Phase 5） ============ */
+/* ============ TOC 大纲侧栏（悬浮玻璃面板） ============ */
 #toc-sidebar {
-  width: 260px;
+  width: 252px;
   flex-shrink: 0;
   overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--toolbar-bg);
-  padding: 16px 12px;
+  margin: 28px 12px 48px 0;
+  padding: 14px 10px;
+  border-radius: 20px;
 }
 
 #toc-sidebar .toc-header {
@@ -318,7 +431,7 @@ html[data-platform="macos"] #toolbar {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   padding: 4px 8px 10px;
-  border-bottom: 1px solid var(--border-soft);
+  border-bottom: 1px solid var(--glass-edge);
   margin-bottom: 8px;
 }
 
@@ -334,8 +447,8 @@ html[data-platform="macos"] #toolbar {
 
 #toc-nav .toc-item a {
   display: block;
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 5px 8px;
+  border-radius: 10px;
   color: var(--fg-muted);
   font-size: 13px;
   text-decoration: none;
@@ -343,18 +456,24 @@ html[data-platform="macos"] #toolbar {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: background 0.12s, color 0.12s;
+  text-shadow: var(--glass-text-halo);
+  transition: background 0.14s, color 0.14s;
 }
 
 #toc-nav .toc-item a:hover {
-  background: var(--quote-bg);
+  background: var(--glass-hover);
   color: var(--fg);
 }
 
 #toc-nav .toc-item.active a {
-  background: var(--quote-bg);
-  color: var(--accent);
+  background: var(--glass-active-bg);
+  color: var(--glass-active-fg);
   font-weight: 600;
+}
+
+#toc-nav .toc-item a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 /* 层级缩进 */
@@ -372,23 +491,23 @@ html[data-platform="macos"] #toolbar {
   padding: 8px;
 }
 
-/* ============ 原文视图（可编辑 textarea，文档纸卡片） ============ */
+/* ============ 原文视图（可编辑 textarea，磨砂玻璃纸卡片） ============ */
 .raw-view {
   display: block;
   width: 100%;
   height: 100%;
   margin: 0;
   padding: clamp(24px, 4vw, 40px) clamp(24px, 5vw, 64px);
-  border: 1px solid var(--border-soft);
-  border-radius: 12px;
+  border-radius: 20px;
   outline: none;
   resize: none;
-  background: linear-gradient(
-    180deg,
-    var(--bg-paper-grad-from),
-    var(--bg-paper-grad-to)
-  );
-  box-shadow: var(--paper-shadow);
+  --glass-fill-from: var(--glass-paper-from);
+  --glass-fill-to: var(--glass-paper-to);
+  box-shadow:
+    var(--glass-paper-shadow),
+    inset 0 1px 0 var(--glass-rim),
+    inset 0 0 0 1px var(--glass-edge),
+    inset 0 0 24px var(--glass-inner-glow);
   font-family: var(--font-mono);
   font-size: 0.9em;
   line-height: 1.7;
@@ -411,7 +530,7 @@ html[data-platform="macos"] #toolbar {
  * 卡片内部滚动；高度固定，避免内容增长触发整页重排。 */
 #reader.raw-mode {
   display: flex;
-  padding: 40px 24px 64px;
+  padding: 28px 24px 48px;
   overflow: hidden;
 }
 
@@ -421,19 +540,49 @@ html[data-platform="macos"] #toolbar {
   height: auto;
 }
 
+/* ============ 菜单弹出动效 ============ */
+@keyframes glass-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #recent-menu {
+    animation: none;
+  }
+  #toolbar button {
+    transition: none;
+  }
+}
+
 /* ============ 全屏模式 ============ */
 /* 全屏时隐藏工具栏，阅读区扩宽 */
 :fullscreen #toolbar {
   display: none;
 }
 
+:fullscreen #reading-progress {
+  margin-top: 12px;
+}
+
 :fullscreen #reader {
-  padding: 32px 24px 56px;
+  padding: 24px 24px 48px;
 }
 
 /* 全屏下编辑卡片同样吃满宽度，只同步外边距 */
 :fullscreen #reader.raw-mode {
-  padding: 32px 24px 56px;
+  padding: 24px 24px 48px;
+}
+
+:fullscreen #toc-sidebar {
+  margin-top: 24px;
+  margin-bottom: 48px;
 }
 
 :fullscreen .markdown-body {

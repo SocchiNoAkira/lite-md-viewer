@@ -75,12 +75,20 @@
   tab-size: 4;
 }
 
-/* 代码块内嵌滚动条 */
+/* 代码块内嵌滚动条（细玻璃滑块） */
 .markdown-body pre.code-block code::-webkit-scrollbar {
   height: 10px;
 }
 
 .markdown-body pre.code-block code::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 5px;
+  background: var(--glass-scroll-thumb);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.markdown-body pre.code-block code::-webkit-scrollbar-thumb:hover {
+  background: var(--glass-scroll-thumb-hover);
+  border: 3px solid transparent;
+  background-clip: content-box;
 }

@@ -17,13 +17,19 @@
                 : "light";
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
-          // macOS：标记平台，让 CSS 将 body 背景设为透明，露出液态玻璃，
-          // 并为 Overlay 标题栏的红绿灯预留工具栏左侧空间。
-          // 仅在 Tauri 窗口内标记：浏览器 dev 预览没有红绿灯，不应留白。
+          // 原生平台标记：macOS / Windows 下将页面背景透明化，露出原生玻璃
+          // （macOS NSGlassEffectView / Windows Acrylic），并为 macOS Overlay
+          // 标题栏的红绿灯预留工具栏左侧空间。
+          // 仅在 Tauri 窗口内标记：浏览器 dev 预览保留不透明渐变兜底。
           var isTauri =
             "__TAURI_INTERNALS__" in window || "__TAURI__" in window;
-          if (isTauri && /Macintosh|Mac OS X/.test(navigator.userAgent)) {
-            document.documentElement.dataset.platform = "macos";
+          if (isTauri) {
+            var ua = navigator.userAgent;
+            if (/Macintosh|Mac OS X/.test(ua)) {
+              document.documentElement.dataset.platform = "macos";
+            } else if (/Windows/.test(ua)) {
+              document.documentElement.dataset.platform = "windows";
+            }
           }
         } catch (e) {
           document.documentElement.dataset.theme = "light";

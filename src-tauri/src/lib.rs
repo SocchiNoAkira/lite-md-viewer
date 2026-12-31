@@ -6,6 +6,10 @@ mod watcher;
 #[cfg(target_os = "macos")]
 mod macos;
 
+// Windows 专属模块：仅 win 构建时引入（亚克力背景效果）。
+#[cfg(target_os = "windows")]
+mod windows;
+
 /// Tauri 应用入口。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -27,8 +31,11 @@ pub fn run() {
             // macOS：应用液态玻璃效果（setup 在窗口创建后、主线程上执行）。
             #[cfg(target_os = "macos")]
             macos::setup_macos_glass(app);
-            // 非 macOS 平台：app 参数未使用，显式忽略以避免警告。
-            #[cfg(not(target_os = "macos"))]
+            // Windows：应用亚克力背景效果（setup 在窗口创建后、主线程上执行）。
+            #[cfg(target_os = "windows")]
+            windows::setup_windows_glass(app);
+            // 其余平台：app 参数未使用，显式忽略以避免警告。
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             let _ = app;
             Ok(())
         })
